@@ -2,6 +2,7 @@ using BuildingBlocks.Auth;
 using BuildingBlocks.Configuration;
 using BuildingBlocks.Logging;
 using BuildingBlocks.Middleware;
+using BuildingBlocks.Notifications;
 using BuildingBlocks.Telemetry;
 using BuildingBlocks.Web;
 using FluentValidation;
@@ -44,10 +45,13 @@ builder.Services.AddHttpClient<AccountApiClient>(client =>
         durationOfBreak: TimeSpan.FromSeconds(30)))
 .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(10)));
 
+builder.Services.AddNotificationClient(builder.Configuration);
+builder.Services.AddScoped<OtpService>();
 builder.Services.AddMediatR(cfg =>
 {
     cfg.RegisterServicesFromAssemblyContaining<Program>();
     cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
+    cfg.AddOpenBehavior(typeof(AuditBehavior<,>));
 });
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 builder.Services.AddJwtAuthentication(builder.Configuration);

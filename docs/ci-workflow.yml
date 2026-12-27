@@ -13,6 +13,8 @@ jobs:
             echo "== Building $p =="
             dotnet build "$p" -c Release
           done
+      - name: Run unit tests
+        run: dotnet test tests/Banking.UnitTests/Banking.UnitTests.csproj -c Release
   frontend:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: src/Web/banking-web } }

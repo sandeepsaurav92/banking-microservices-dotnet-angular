@@ -40,6 +40,21 @@ public sealed class InternalAccountsController(
             account.Balance, account.Status.ToString()));
     }
 
+    [HttpGet("beneficiaries/{beneficiaryId:guid}")]
+    public async Task<ActionResult<object>> GetBeneficiary(
+        Guid beneficiaryId, CancellationToken ct)
+    {
+        EnsureInternalCaller();
+        var beneficiary = await db.Beneficiaries.AsNoTracking()
+            .FirstOrDefaultAsync(b => b.Id == beneficiaryId, ct)
+            ?? throw new NotFoundException("Beneficiary");
+        return Ok(new
+        {
+            beneficiary.Id, beneficiary.OwnerUserId, beneficiary.Name,
+            beneficiary.DestinationAccountId
+        });
+    }
+
     [HttpPost("{id:guid}/adjust-balance")]
     public async Task<ActionResult<InternalAccountDto>> AdjustBalance(
         Guid id, BalanceAdjustmentRequest request, CancellationToken ct)

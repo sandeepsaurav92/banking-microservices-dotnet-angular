@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: notification-api, namespace: banking }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: notification-api } }
+  template:
+    metadata: { labels: { app: notification-api } }
+    spec:
+      containers:
+        - name: notification-api
+          image: ghcr.io/sandeepsaurav92/banking-notification-api:latest   # build & push to ACR/GHCR, then set the real tag
+          ports: [{ containerPort: 8080 }]
+          envFrom:
+            - configMapRef: { name: banking-config }
+            - secretRef: { name: banking-secrets }
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 30
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: notification-api, namespace: banking }
+spec:
+  selector: { app: notification-api }
+  ports: [{ port: 8080, targetPort: 8080 }]

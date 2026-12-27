@@ -2,6 +2,7 @@ using BuildingBlocks.Auth;
 using BuildingBlocks.Configuration;
 using BuildingBlocks.Logging;
 using BuildingBlocks.Middleware;
+using BuildingBlocks.Notifications;
 using BuildingBlocks.Telemetry;
 using BuildingBlocks.Web;
 using Identity.API.Data;
@@ -16,6 +17,8 @@ builder.Services.AddDbContext<IdentityDbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddTelemetryIfConfigured(builder.Configuration);
 builder.Services.AddScoped<JwtTokenService>();
+builder.Services.AddScoped<RefreshTokenService>();
+builder.Services.AddNotificationClient(builder.Configuration);
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddCorsAndRateLimiting(builder.Configuration);
 builder.Services.AddControllers();

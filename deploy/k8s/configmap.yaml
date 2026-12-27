@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: banking-config, namespace: banking }
+data:
+  ASPNETCORE_ENVIRONMENT: Production
+  Jwt__Issuer: BankingPlatform
+  Jwt__Audience: BankingClients
+  # In Azure (AKS), set AZURE_KEY_VAULT_URI and use Workload Identity so
+  # secrets come from Key Vault instead of Kubernetes secrets.
+  # AZURE_KEY_VAULT_URI: https://<your-vault>.vault.azure.net/
+  Services__AccountApi: http://account-api:8080
+  Services__NotificationApi: http://notification-api:8080
+  ReverseProxy__Clusters__identity__Destinations__d1__Address: http://identity-api:8080
+  ReverseProxy__Clusters__account__Destinations__d1__Address: http://account-api:8080
+  ReverseProxy__Clusters__transaction__Destinations__d1__Address: http://transaction-api:8080

@@ -12,6 +12,11 @@ import { BankingService } from '../services/banking.service';
   template: `
     <div class="container">
       <h2>My accounts</h2>
+      <p>
+        <a routerLink="/beneficiaries">Beneficiaries</a> |
+        <a routerLink="/transfer">Transfer</a>
+        <span *ngIf="isAdmin"> | <a routerLink="/admin">Admin dashboard</a></span>
+      </p>
       <p class="error" *ngIf="error">{{ error }}</p>
       <div class="card" *ngFor="let a of accounts">
         <strong>{{ a.accountNumber }}</strong> ({{ a.type }}) - {{ a.status }}<br>
@@ -33,11 +38,11 @@ import { BankingService } from '../services/banking.service';
     </div>`
 })
 export class DashboardComponent implements OnInit {
-  accounts: Account[] = []; error = '';
+  accounts: Account[] = []; error = ''; isAdmin = false;
   newType = 0; openingBalance = 0;
   constructor(private banking: BankingService, private auth: AuthService,
               private router: Router) {}
-  ngOnInit(): void { this.load(); }
+  ngOnInit(): void { this.isAdmin = this.auth.isAdmin; this.load(); }
   load(): void {
     this.banking.getMyAccounts().subscribe({
       next: r => this.accounts = r.data,

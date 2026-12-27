@@ -17,6 +17,8 @@ import { BankingService } from '../services/banking.service';
         <label>Amount <input type="number" [(ngModel)]="amount"></label>
         <button (click)="deposit()">Deposit</button>
         <button (click)="withdraw()" style="margin-left:.5rem">Withdraw</button>
+        <button (click)="downloadStatement()" style="margin-left:.5rem">
+          Download statement (CSV)</button>
       </div>
       <div class="card">
         <table>
@@ -50,6 +52,14 @@ export class AccountDetailComponent implements OnInit {
     this.banking.deposit(this.accountId, this.amount).subscribe({
       next: () => this.load(),
       error: e => this.error = e?.error?.message ?? 'Deposit failed.' });
+  }
+  downloadStatement(): void {
+    this.banking.downloadStatement(this.accountId).subscribe(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `statement-${this.accountId}.csv`; a.click();
+      URL.revokeObjectURL(url);
+    });
   }
   withdraw(): void {
     this.banking.withdraw(this.accountId, this.amount).subscribe({

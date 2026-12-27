@@ -13,17 +13,18 @@ import { AuthService } from '../services/auth.service';
       <label>Full name <input [(ngModel)]="fullName"></label>
       <label>Email <input type="email" [(ngModel)]="email"></label>
       <label>Password (min 8 characters) <input type="password" [(ngModel)]="password"></label>
+      <label>Mobile number (for SMS alerts) <input [(ngModel)]="phoneNumber" placeholder="+91..."></label>
       <p class="error" *ngIf="error">{{ error }}</p>
       <button (click)="submit()" [disabled]="busy">Register</button>
       <p>Already registered? <a routerLink="/login">Login</a></p>
     </div></div>`
 })
 export class RegisterComponent {
-  fullName = ''; email = ''; password = ''; error = ''; busy = false;
+  fullName = ''; email = ''; password = ''; phoneNumber = ''; error = ''; busy = false;
   constructor(private auth: AuthService, private router: Router) {}
   submit(): void {
     this.busy = true; this.error = '';
-    this.auth.register(this.fullName, this.email, this.password).subscribe({
+    this.auth.register(this.fullName, this.email, this.password, this.phoneNumber || undefined).subscribe({
       next: () => this.router.navigate(['/dashboard']),
       error: e => { this.error = e?.error?.message ?? 'Registration failed.'; this.busy = false; }
     });

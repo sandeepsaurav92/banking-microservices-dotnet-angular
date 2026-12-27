@@ -16,6 +16,8 @@ flowchart LR
     GW --> AC[Account.API<br/>CQRS + MediatR + Redis]
     GW --> TX[Transaction.API<br/>CQRS + MediatR]
     TX -- "HttpClient + Polly<br/>retry / circuit breaker / timeout" --> AC
+    ID -- welcome email+SMS --> NT[Notification.API<br/>MailKit SMTP + Twilio SMS]
+    TX -- transaction alerts --> NT
     ID --> DB1[(SQL Server<br/>IdentityDb)]
     AC --> DB2[(SQL Server<br/>AccountDb)]
     TX --> DB3[(SQL Server<br/>TransactionDb)]
@@ -38,6 +40,7 @@ over HTTP.
 | `src/Services/Identity/Identity.API` | Register/login, BCrypt password hashing, JWT issuing, Customer/Admin roles | JWT bearer auth |
 | `src/Services/Account/Account.API` | Bank accounts, balances | CQRS + MediatR, FluentValidation pipeline, Redis cache-aside with invalidation on writes |
 | `src/Services/Transaction/Transaction.API` | Deposit / withdraw / transfer, ledger history | CQRS + MediatR, balance checks, Polly-resilient calls to Account service |
+| `src/Services/Notification/Notification.API` | Email + SMS alerts (welcome, deposit/withdraw/transfer, low-balance) | `IEmailSender` (MailKit SMTP), `ISmsSender` (Twilio REST), HTML templates, log-only fallback |
 | `src/BuildingBlocks` | Shared cross-cutting code | ApiResponse envelope, global exception middleware, correlation ID middleware, Serilog, JWT + Key Vault + telemetry extensions |
 | `src/Web/banking-web` | Angular frontend | Standalone components, JWT interceptor, auth guard, typed services |
 
@@ -98,6 +101,30 @@ can be optimised independently of writes — e.g. `GetAccountById` uses Redis
 cache-aside (check cache → miss → DB → cache with 2-minute TTL), and writes
 invalidate the cached entry.
 
+## Email & SMS notifications
+
+A dedicated Notification service sends alerts on banking events:
+
+- **Welcome** email + SMS when a user registers (phone number is captured at
+  registration and carried in the JWT as a `phone_number` claim).
+- **Transaction alerts** (email + SMS) on deposit, withdrawal and transfer,
+  including a **low-balance alert** when the balance drops below 1000.
+
+Design points:
+
+- `IEmailSender` (MailKit SMTP) and `ISmsSender` (Twilio REST API) are
+  abstractions — SendGrid / Azure Communication Services can replace them
+  without touching callers. HTML email templates live in the service.
+- SMTP and Twilio credentials come from configuration — **Azure Key Vault**
+  in the cloud. When they are not configured (local dev), messages are
+  **logged instead of sent**, so every flow works with zero setup.
+- Senders call the Notification service fire-and-forget over HTTP with the
+  internal API key; a notification failure never fails a registration or a
+  money movement. Email and SMS are independent of each other.
+- **Production upgrade:** publish events (`UserRegistered`,
+  `MoneyTransferred`) to **Azure Service Bus** and let the Notification
+  service consume them with retries/dead-lettering, instead of direct HTTP.
+
 ## Resilience (Polly)
 
 The Transaction → Account HttpClient is wrapped with Polly policies:
@@ -137,18 +164,54 @@ echoed in responses, and attached to every log line.
 - **Observability:** Application Insights + Log Analytics; health checks at
   `/health` on every service for Container Apps probes.
 
+## More banking features
+
+- **OTP for large transfers:** transfers above `Otp:Threshold` (default
+  50,000) require a 6-digit one-time password sent by email + SMS
+  (`POST /api/transactions/otp/send`). Only the SHA-256 hash is stored, with
+  a 5-minute expiry and single use.
+- **Daily transfer limit:** `Limits:DailyTransfer` (default 200,000/day per
+  account) is enforced in the transfer handler.
+- **Beneficiaries (payees):** add/list/remove saved payees
+  (`/api/beneficiaries`) and transfer to them directly
+  (`POST /api/transactions/transfer-to-beneficiary`).
+- **Statement download:** `GET /api/transactions/account/{id}/statement`
+  returns a CSV statement (date-range filters supported; PDF is roadmap).
+- **Refresh tokens:** login/register also return a refresh token (hashed at
+  rest, 7-day expiry). `POST /api/auth/refresh` rotates it;
+  `POST /api/auth/logout` revokes it.
+- **Audit log:** a MediatR pipeline behaviour in Account/Transaction writes
+  an audit row for every command/query — who, what, when, success/failure,
+  correlation id.
+- **Admin dashboard:** Angular `/admin` area (Admin role only) with stats,
+  all users, all accounts and recent transactions, backed by admin-only
+  endpoints (`/api/admin/users`, `/api/admin/transactions`).
+- **Tests:** xUnit unit tests in `tests/Banking.UnitTests` (validators,
+  CQRS handlers with EF InMemory, JWT issuing, notification templates),
+  run in CI.
+- **Kubernetes:** manifests under `deploy/k8s` (deployments, services,
+  configmap, secret placeholder, ingress, health probes).
+- **Postman:** collection + local environment under `docs/postman`
+  (`baseUrl`, `token` variables). Swagger UI per service supports JWT bearer.
+
+## Screenshots
+
+App pages (login, register, dashboard, account detail, transfer,
+beneficiaries, admin) are in `docs/screenshots/`.
+
 ## Honest limitations / roadmap
 
 - Transfers are **not** a distributed transaction: debit, credit and ledger
   writes are separate calls, with a compensating refund if the credit leg
   fails. Production would add the **Outbox pattern + Saga** (or a message
   broker such as Azure Service Bus) for reliable cross-service consistency.
-- EF `EnsureCreated()` instead of migrations; no refresh tokens yet; account
-  numbers are demo-generated; no unit/integration test project yet (CI
-  currently verifies builds).
-- Next steps: EF migrations, refresh tokens, Service Bus events
-  (`AccountCreated`, `MoneyTransferred`), OpenTelemetry exporter, tests with
-  Testcontainers, Kubernetes manifests.
+- EF `EnsureCreated()` instead of migrations; account numbers are
+  demo-generated; statement is CSV only (no PDF yet).
+- **Phase 2 roadmap (not built yet):** scheduled/recurring transfers, card
+  service, loan/FD calculators, fraud alerts, SignalR real-time updates,
+  multi-currency accounts, PDF statements, EF migrations, Service Bus events
+  (`AccountCreated`, `MoneyTransferred`), OpenTelemetry exporter,
+  integration tests with Testcontainers.
 
 ## Repository layout
 
@@ -160,6 +223,7 @@ src/
     Identity/Identity.API/
     Account/Account.API/
     Transaction/Transaction.API/
+    Notification/Notification.API/
   Web/banking-web/             Angular frontend
 docker-compose.yml
 .github/workflows/ci.yml

@@ -1,8 +1,10 @@
 using BuildingBlocks.Common;
+using BuildingBlocks.Notifications;
 using FluentValidation;
 using MediatR;
 using Transaction.API.Data;
 using Transaction.API.Domain;
+using Microsoft.EntityFrameworkCore;
 using Transaction.API.Services;
 
 namespace Transaction.API.Application.Commands;
@@ -13,11 +15,14 @@ namespace Transaction.API.Application.Commands;
 // systems add the Outbox pattern / Saga with compensation - see README roadmap.
 
 public record DepositCommand(Guid AccountId, Guid RequestingUserId, decimal Amount,
-    string? Description) : IRequest<TransactionDto>;
+    string? Description, string RecipientEmail, string? RecipientPhone)
+    : IRequest<TransactionDto>;
 public record WithdrawCommand(Guid AccountId, Guid RequestingUserId, decimal Amount,
-    string? Description) : IRequest<TransactionDto>;
+    string? Description, string RecipientEmail, string? RecipientPhone)
+    : IRequest<TransactionDto>;
 public record TransferCommand(Guid FromAccountId, Guid ToAccountId, Guid RequestingUserId,
-    decimal Amount, string? Description) : IRequest<TransactionDto>;
+    decimal Amount, string? Description, string RecipientEmail, string? RecipientPhone,
+    string? OtpCode = null) : IRequest<TransactionDto>;
 
 public sealed class DepositValidator : AbstractValidator<DepositCommand>
 {
@@ -40,7 +45,8 @@ public sealed class TransferValidator : AbstractValidator<TransferCommand>
     }
 }
 
-public sealed class DepositHandler(TransactionDbContext db, AccountApiClient accounts)
+public sealed class DepositHandler(TransactionDbContext db, AccountApiClient accounts,
+    NotificationClient notifications)
     : IRequestHandler<DepositCommand, TransactionDto>
 {
     public async Task<TransactionDto> Handle(DepositCommand cmd, CancellationToken ct)
@@ -57,11 +63,14 @@ public sealed class DepositHandler(TransactionDbContext db, AccountApiClient acc
         };
         db.Transactions.Add(entry);
         await db.SaveChangesAsync(ct);
+        await notifications.SendTransactionAlertAsync(cmd.RecipientEmail,
+            cmd.RecipientPhone, "Deposit", cmd.Amount, updated.Balance, ct);
         return TransactionDto.From(entry);
     }
 }
 
-public sealed class WithdrawHandler(TransactionDbContext db, AccountApiClient accounts)
+public sealed class WithdrawHandler(TransactionDbContext db, AccountApiClient accounts,
+    NotificationClient notifications)
     : IRequestHandler<WithdrawCommand, TransactionDto>
 {
     public async Task<TransactionDto> Handle(WithdrawCommand cmd, CancellationToken ct)
@@ -80,11 +89,14 @@ public sealed class WithdrawHandler(TransactionDbContext db, AccountApiClient ac
         };
         db.Transactions.Add(entry);
         await db.SaveChangesAsync(ct);
+        await notifications.SendTransactionAlertAsync(cmd.RecipientEmail,
+            cmd.RecipientPhone, "Withdrawal", cmd.Amount, updated.Balance, ct);
         return TransactionDto.From(entry);
     }
 }
 
-public sealed class TransferHandler(TransactionDbContext db, AccountApiClient accounts)
+public sealed class TransferHandler(TransactionDbContext db, AccountApiClient accounts,
+    NotificationClient notifications, OtpService otp, IConfiguration config)
     : IRequestHandler<TransferCommand, TransactionDto>
 {
     public async Task<TransactionDto> Handle(TransferCommand cmd, CancellationToken ct)
@@ -95,6 +107,23 @@ public sealed class TransferHandler(TransactionDbContext db, AccountApiClient ac
         if (from.Balance < cmd.Amount)
             throw new BadRequestException("Insufficient balance.");
         _ = await accounts.GetAccountAsync(cmd.ToAccountId, ct); // destination must exist
+
+        // Daily transfer limit (config: Limits:DailyTransfer, default 200000).
+        var dailyLimit = config.GetValue("Limits:DailyTransfer", 200000m);
+        var todayStart = DateTime.UtcNow.Date;
+        var sentToday = await db.Transactions
+            .Where(t => t.AccountId == cmd.FromAccountId
+                        && t.Type == TransactionType.TransferOut
+                        && t.CreatedAtUtc >= todayStart)
+            .SumAsync(t => t.Amount, ct);
+        if (sentToday + cmd.Amount > dailyLimit)
+            throw new BadRequestException(
+                $"Daily transfer limit of {dailyLimit:0} would be exceeded " +
+                $"(already sent {sentToday:0} today).");
+
+        // Large transfers need a one-time password (email + SMS).
+        if (cmd.Amount > otp.Threshold)
+            await otp.VerifyAsync(cmd.RequestingUserId, cmd.OtpCode, ct);
 
         var debited = await accounts.AdjustBalanceAsync(cmd.FromAccountId, -cmd.Amount, ct);
         AccountSnapshot credited;
@@ -122,6 +151,8 @@ public sealed class TransferHandler(TransactionDbContext db, AccountApiClient ac
         };
         db.Transactions.AddRange(outEntry, inEntry);
         await db.SaveChangesAsync(ct);
+        await notifications.SendTransactionAlertAsync(cmd.RecipientEmail,
+            cmd.RecipientPhone, "Transfer", cmd.Amount, debited.Balance, ct);
         return TransactionDto.From(outEntry);
     }
 }

@@ -9,12 +9,13 @@ import { ApiResponse, AuthResponse } from '../models';
 export class AuthService {
   private readonly base = `${environment.apiBaseUrl}/api/auth`;
   private readonly tokenKey = 'banking.jwt';
+  private readonly refreshKey = 'banking.refresh';
 
   constructor(private http: HttpClient) {}
 
-  register(fullName: string, email: string, password: string): Observable<ApiResponse<AuthResponse>> {
+  register(fullName: string, email: string, password: string, phoneNumber?: string): Observable<ApiResponse<AuthResponse>> {
     return this.http.post<ApiResponse<AuthResponse>>(`${this.base}/register`,
-      { fullName, email, password }).pipe(tap(r => this.save(r.data)));
+      { fullName, email, password, phoneNumber }).pipe(tap(r => this.save(r.data)));
   }
 
   login(email: string, password: string): Observable<ApiResponse<AuthResponse>> {
@@ -22,8 +23,36 @@ export class AuthService {
       { email, password }).pipe(tap(r => this.save(r.data)));
   }
 
-  logout(): void { localStorage.removeItem(this.tokenKey); }
+  logout(): void {
+    const refreshToken = localStorage.getItem(this.refreshKey);
+    if (refreshToken) {
+      this.http.post(`${this.base}/logout`, { refreshToken }).subscribe();
+    }
+    localStorage.removeItem(this.tokenKey);
+    localStorage.removeItem(this.refreshKey);
+  }
+  /** Exchanges the refresh token for a fresh access token (rotation). */
+  refresh(): Observable<ApiResponse<AuthResponse>> {
+    return this.http.post<ApiResponse<AuthResponse>>(`${this.base}/refresh`,
+      { refreshToken: localStorage.getItem(this.refreshKey) })
+      .pipe(tap(r => this.save(r.data)));
+  }
+  /** Role claim decoded from the JWT (for showing/hiding admin UI only;
+      the backend always enforces authorization). */
+  get role(): string | null {
+    const token = this.token;
+    if (!token) return null;
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      return payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role']
+        ?? payload['role'] ?? null;
+    } catch { return null; }
+  }
+  get isAdmin(): boolean { return this.role === 'Admin'; }
   get token(): string | null { return localStorage.getItem(this.tokenKey); }
   get isLoggedIn(): boolean { return !!this.token; }
-  private save(auth: AuthResponse): void { localStorage.setItem(this.tokenKey, auth.token); }
+  private save(auth: AuthResponse): void {
+    localStorage.setItem(this.tokenKey, auth.token);
+    if (auth.refreshToken) localStorage.setItem(this.refreshKey, auth.refreshToken);
+  }
 }

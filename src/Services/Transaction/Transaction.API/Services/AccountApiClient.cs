@@ -4,6 +4,8 @@ using BuildingBlocks.Common;
 
 namespace Transaction.API.Services;
 
+public record BeneficiarySnapshot(Guid Id, Guid OwnerUserId, string Name,
+    Guid DestinationAccountId);
 public record AccountSnapshot(Guid Id, Guid OwnerUserId, decimal Balance, string Status);
 
 /// <summary>
@@ -31,6 +33,18 @@ public sealed class AccountApiClient(HttpClient http, IHttpContextAccessor acces
             throw new NotFoundException("Account");
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<AccountSnapshot>(ct))!;
+    }
+
+    public async Task<BeneficiarySnapshot> GetBeneficiaryAsync(
+        Guid beneficiaryId, CancellationToken ct)
+    {
+        using var request = NewRequest(HttpMethod.Get,
+            $"api/internal/accounts/beneficiaries/{beneficiaryId}");
+        using var response = await http.SendAsync(request, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new NotFoundException("Beneficiary");
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<BeneficiarySnapshot>(ct))!;
     }
 
     public async Task<AccountSnapshot> AdjustBalanceAsync(

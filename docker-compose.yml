@@ -29,6 +29,7 @@ services:
       Jwt__Issuer: BankingPlatform
       Jwt__Audience: BankingClients
       InternalApi__Key: ${INTERNAL_API_KEY}
+      Services__NotificationApi: http://notification-api:8080
     depends_on: { sqlserver: { condition: service_healthy } }
   account-api:
     build: { context: ., dockerfile: src/Services/Account/Account.API/Dockerfile }
@@ -46,6 +47,20 @@ services:
       ConnectionStrings__Default: Server=sqlserver;Database=BankingTransactionDb;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True
       Services__AccountApi: http://account-api:8080
     depends_on: { sqlserver: { condition: service_healthy } }
+  notification-api:
+    build: { context: ., dockerfile: src/Services/Notification/Notification.API/Dockerfile }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Jwt__Key: ${JWT_KEY}
+      Jwt__Issuer: BankingPlatform
+      Jwt__Audience: BankingClients
+      InternalApi__Key: ${INTERNAL_API_KEY}
+      # SMTP / Twilio stay empty locally -> email/SMS are logged, not sent.
+      # In Azure these come from Key Vault.
+      Smtp__Host: ${SMTP_HOST:-}
+      Twilio__AccountSid: ${TWILIO_ACCOUNT_SID:-}
+      Twilio__AuthToken: ${TWILIO_AUTH_TOKEN:-}
+      Twilio__FromNumber: ${TWILIO_FROM_NUMBER:-}
   api-gateway:
     build: { context: ., dockerfile: src/ApiGateway/Dockerfile }
     environment:
