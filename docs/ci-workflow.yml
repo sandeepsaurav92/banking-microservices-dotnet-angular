@@ -1,0 +1,24 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '8.0.x' }
+      - name: Build all backend projects
+        run: |
+          for p in $(find src -name '*.csproj' | sort); do
+            echo "== Building $p =="
+            dotnet build "$p" -c Release
+          done
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: src/Web/banking-web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm install --no-audit --no-fund
+      - run: npx ng build --configuration production
