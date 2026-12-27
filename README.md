@@ -196,8 +196,10 @@ echoed in responses, and attached to every log line.
 
 ## Screenshots
 
-App pages (login, register, dashboard, account detail, transfer,
-beneficiaries, admin) are in `docs/screenshots/`.
+Premium deep-blue/red banking UI (split-screen auth, sidebar shell, gradient
+balance card, quick actions). App pages (login, register, dashboard, account
+detail, transfer, beneficiaries, admin) are in `docs/screenshots/`.
+Screenshots use sample data with the backend mocked, not a live deployment.
 
 ## Honest limitations / roadmap
 

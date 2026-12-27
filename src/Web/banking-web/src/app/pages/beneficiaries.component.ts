@@ -9,22 +9,37 @@ import { BankingService } from '../services/banking.service';
   selector: 'app-beneficiaries', standalone: true,
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
-    <div class="container">
-      <p><a routerLink="/dashboard">&larr; Back to accounts</a></p>
-      <h2>Beneficiaries (payees)</h2>
-      <p class="error" *ngIf="error">{{ error }}</p>
-      <div class="card" *ngFor="let b of beneficiaries">
-        <strong>{{ b.name }}</strong><br>
-        Account: {{ b.destinationAccountId }}<br>
-        <a routerLink="/transfer">Transfer</a> |
-        <a href="#" (click)="remove(b); $event.preventDefault()">Remove</a>
+    <a class="back-link" routerLink="/dashboard">&larr; Back to accounts</a>
+    <div class="page-head">
+      <h2>Beneficiaries</h2>
+      <p>Your saved payees for quick, OTP-secured transfers.</p>
+    </div>
+    <p class="error" *ngIf="error">{{ error }}</p>
+    <div class="bene-grid">
+      <div class="bene-card" *ngFor="let b of beneficiaries">
+        <div class="bene-head">
+          <div class="bene-avatar">{{ b.name.charAt(0) }}</div>
+          <div><b>{{ b.name }}</b><br>
+            <span class="muted small">Added {{ b.createdAtUtc | date:'mediumDate' }}</span></div>
+        </div>
+        <p class="muted small" style="word-break:break-all;margin:.2rem 0 1rem">
+          Account ID: {{ b.destinationAccountId }}</p>
+        <div style="display:flex;gap:.6rem">
+          <a class="btn" routerLink="/transfer">Transfer</a>
+          <button class="btn-ghost" (click)="remove(b)">Remove</button>
+        </div>
       </div>
-      <div class="card">
-        <h3>Add beneficiary</h3>
-        <label>Name <input [(ngModel)]="name"></label>
-        <label>Destination account ID <input [(ngModel)]="destinationAccountId"></label>
-        <button (click)="add()">Add beneficiary</button>
+      <div class="card empty" *ngIf="beneficiaries.length === 0 && !error">
+        No beneficiaries yet — add your first payee below.</div>
+    </div>
+    <div class="card">
+      <h3>Add Beneficiary</h3>
+      <div class="grid-2">
+        <label>Name <input [(ngModel)]="name" placeholder="Payee name"></label>
+        <label>Destination Account ID
+          <input [(ngModel)]="destinationAccountId" placeholder="Destination account GUID"></label>
       </div>
+      <button class="btn-red" (click)="add()">Add Beneficiary</button>
     </div>`
 })
 export class BeneficiariesComponent implements OnInit {

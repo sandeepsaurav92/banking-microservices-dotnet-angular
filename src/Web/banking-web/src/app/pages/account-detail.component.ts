@@ -9,29 +9,45 @@ import { BankingService } from '../services/banking.service';
   selector: 'app-account-detail', standalone: true,
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
-    <div class="container">
-      <p><a routerLink="/dashboard">&larr; Back to accounts</a></p>
-      <h2>Transactions</h2>
-      <p class="error" *ngIf="error">{{ error }}</p>
-      <div class="card">
-        <label>Amount <input type="number" [(ngModel)]="amount"></label>
-        <button (click)="deposit()">Deposit</button>
-        <button (click)="withdraw()" style="margin-left:.5rem">Withdraw</button>
-        <button (click)="downloadStatement()" style="margin-left:.5rem">
-          Download statement (CSV)</button>
+    <a class="back-link" routerLink="/dashboard">&larr; Back to accounts</a>
+    <div class="page-head">
+      <h2>Account Transactions</h2>
+      <p>Deposit, withdraw and download your statement.</p>
+    </div>
+    <p class="error" *ngIf="error">{{ error }}</p>
+    <div class="card">
+      <h3>Deposit / Withdraw</h3>
+      <div class="grid-2">
+        <label>Amount (INR) <input type="number" [(ngModel)]="amount" placeholder="Enter amount"></label>
+        <div style="display:flex;gap:.6rem;align-items:flex-end;padding-bottom:1.05rem;flex-wrap:wrap">
+          <button (click)="deposit()">Deposit</button>
+          <button class="btn-red" (click)="withdraw()">Withdraw</button>
+          <button class="btn-ghost" (click)="downloadStatement()">Download Statement (CSV)</button>
+        </div>
       </div>
-      <div class="card">
-        <table>
-          <tr><th>Date</th><th>Type</th><th>Amount</th><th>Balance after</th></tr>
+    </div>
+    <div class="card">
+      <h3>Transaction History</h3>
+      <table>
+        <thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Status</th>
+          <th style="text-align:right">Amount</th><th style="text-align:right">Balance After</th></tr></thead>
+        <tbody>
           <tr *ngFor="let t of transactions">
-            <td>{{ t.createdAtUtc | date:'medium' }}</td>
-            <td>{{ t.type }}</td>
-            <td>{{ t.amount | number:'1.2-2' }}</td>
-            <td>{{ t.balanceAfter | number:'1.2-2' }}</td>
+            <td>{{ t.createdAtUtc | date:'mediumDate' }}<br>
+              <span class="muted small">{{ t.createdAtUtc | date:'shortTime' }}</span></td>
+            <td><span class="pill" [class.pill-green]="t.type === 'Deposit'"
+              [class.pill-red]="t.type === 'Withdrawal'"
+              [class.pill-blue]="t.type !== 'Deposit' && t.type !== 'Withdrawal'">{{ t.type }}</span></td>
+            <td class="muted">{{ t.description || '—' }}</td>
+            <td><span class="pill pill-green">{{ t.status }}</span></td>
+            <td style="text-align:right" [class.amount-pos]="t.type === 'Deposit'"
+              [class.amount-neg]="t.type !== 'Deposit'">
+              {{ t.type === 'Deposit' ? '+' : '-' }}{{ t.amount | number:'1.2-2' }}</td>
+            <td style="text-align:right;font-weight:700">{{ t.balanceAfter | number:'1.2-2' }}</td>
           </tr>
-        </table>
-        <p *ngIf="transactions.length === 0">No transactions yet.</p>
-      </div>
+        </tbody>
+      </table>
+      <p class="empty" *ngIf="transactions.length === 0">No transactions yet.</p>
     </div>`
 })
 export class AccountDetailComponent implements OnInit {

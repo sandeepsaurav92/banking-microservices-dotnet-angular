@@ -49,6 +49,19 @@ export class AuthService {
     } catch { return null; }
   }
   get isAdmin(): boolean { return this.role === 'Admin'; }
+  /** Display-only identity decoded from the JWT (header/sidebar chip). */
+  private get claims(): any {
+    const token = this.token; if (!token) return {};
+    try { return JSON.parse(atob(token.split('.')[1])); } catch { return {}; }
+  }
+  get displayName(): string {
+    const c = this.claims;
+    return c['name'] ?? c['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name']
+      ?? c['email'] ?? 'Customer';
+  }
+  get initials(): string {
+    return this.displayName.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'C';
+  }
   get token(): string | null { return localStorage.getItem(this.tokenKey); }
   get isLoggedIn(): boolean { return !!this.token; }
   private save(auth: AuthResponse): void {

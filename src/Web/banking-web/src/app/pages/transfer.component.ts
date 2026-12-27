@@ -9,32 +9,55 @@ import { BankingService } from '../services/banking.service';
   selector: 'app-transfer', standalone: true,
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
-    <div class="container"><div class="card">
-      <p><a routerLink="/dashboard">&larr; Back to accounts</a></p>
-      <h2>Transfer money</h2>
-      <label>From account
-        <select [(ngModel)]="fromAccountId">
-          <option *ngFor="let a of accounts" [value]="a.id">
-            {{ a.accountNumber }} ({{ a.balance | currency:a.currency }})
-          </option>
-        </select></label>
-      <label>To beneficiary (optional)
-        <select [(ngModel)]="beneficiaryId">
-          <option value="">-- type account ID below instead --</option>
-          <option *ngFor="let b of beneficiaries" [value]="b.id">{{ b.name }}</option>
-        </select></label>
-      <label>To account ID <input [(ngModel)]="toAccountId"
-        placeholder="Destination account GUID"></label>
-      <label>Amount <input type="number" [(ngModel)]="amount"></label>
-      <div *ngIf="amount > 50000">
-        <p>Large transfer: an OTP will be sent to your email and mobile.</p>
-        <button type="button" (click)="sendOtp()">Send OTP</button>
-        <label>OTP code <input [(ngModel)]="otpCode" placeholder="6-digit OTP"></label>
+    <a class="back-link" routerLink="/dashboard">&larr; Back to accounts</a>
+    <div class="page-head">
+      <h2>Transfer Money</h2>
+      <p>Send money instantly to an account or a saved beneficiary.</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Transfer Details</h3>
+        <label>From Account
+          <select [(ngModel)]="fromAccountId">
+            <option *ngFor="let a of accounts" [value]="a.id">
+              {{ a.type }} &middot; {{ a.accountNumber }} ({{ a.balance | currency:a.currency }})
+            </option>
+          </select></label>
+        <label>To Beneficiary (optional)
+          <select [(ngModel)]="beneficiaryId">
+            <option value="">-- type account ID below instead --</option>
+            <option *ngFor="let b of beneficiaries" [value]="b.id">{{ b.name }}</option>
+          </select></label>
+        <label>To Account ID <input [(ngModel)]="toAccountId"
+          placeholder="Destination account GUID"></label>
+        <label>Amount (INR) <input type="number" [(ngModel)]="amount" placeholder="Enter amount"></label>
+        <div class="otp-box" *ngIf="amount > 50000">
+          <b>Large transfer protection</b>
+          <p class="muted small" style="margin:.35rem 0 .8rem">
+            Transfers above &#8377;50,000 need an OTP sent to your email and mobile.</p>
+          <button type="button" class="btn-ghost" (click)="sendOtp()">Send OTP</button>
+          <label style="margin-top:1rem">OTP Code
+            <input [(ngModel)]="otpCode" placeholder="6-digit OTP" maxlength="6"></label>
+        </div>
+        <p class="error" *ngIf="error">{{ error }}</p>
+        <p class="success" *ngIf="success">{{ success }}</p>
+        <button class="btn-red btn-block" (click)="submit()" [disabled]="busy">
+          {{ busy ? 'Processing...' : 'Transfer Now' }}</button>
       </div>
-      <p class="error" *ngIf="error">{{ error }}</p>
-      <p *ngIf="success">{{ success }}</p>
-      <button (click)="submit()" [disabled]="busy">Transfer</button>
-    </div></div>`
+      <div>
+        <section class="balance-hero" style="margin-bottom:1.15rem">
+          <div class="lbl">Daily Transfer Limit</div>
+          <div class="amt" style="font-size:2rem">&#8377;2,00,000</div>
+          <div class="sub">OTP required above &#8377;50,000 &middot; email + SMS alert on every transfer</div>
+        </section>
+        <div class="card">
+          <h3>Safe Transfer Tips</h3>
+          <p class="muted" style="line-height:1.7;margin:0">
+            Always verify the destination account before paying. NovaBank will never
+            ask for your OTP, password or PIN over call, SMS or email.</p>
+        </div>
+      </div>
+    </div>`
 })
 export class TransferComponent implements OnInit {
   accounts: Account[] = []; beneficiaries: Beneficiary[] = [];
