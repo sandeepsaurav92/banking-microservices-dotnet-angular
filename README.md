@@ -229,7 +229,5 @@ docker-compose.yml
 .github/workflows/ci.yml
 ```
 
-> **CI note:** the GitHub Actions workflow is kept at `docs/ci-workflow.yml`
-> because the token used to publish this repo lacks the `workflow` OAuth
-> scope, so GitHub rejected pushing `.github/workflows/ci.yml`. Move it to
-> `.github/workflows/ci.yml` (GitHub web UI works) to enable CI builds.
+> **CI:** GitHub Actions (`.github/workflows/ci.yml`) builds every backend
+> project, runs the xUnit tests, and builds the Angular frontend on each push.
